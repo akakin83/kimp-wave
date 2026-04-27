@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kimp Wave Sniper v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#08090b; --panel:#0f1115; --panel2:#13161b; --border:#1f2329;
+    --text:#e6e8ec; --muted:#6b7280; --dim:#9ca3af;
+    --amber:#f59e0b; --amber-soft:#f59e0b22;
+    --green:#10b981; --red:#ef4444; --red-soft:#ef444422;
+    --alert:#ff3b30; --blue:#3b82f6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.45;-webkit-font-smoothing:antialiased}
+  body{min-height:100vh;padding:14px;display:flex;flex-direction:column;gap:12px}
+  /* ============ HEADER ============ */
+  header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--panel);border:1px solid var(--border);border-radius:6px}
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand .dot{width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 8px var(--amber)}
+  .brand h1{font-size:13px;font-weight:700;letter-spacing:.5px}
+  .brand .ver{color:var(--muted);font-size:11px;margin-left:6px}
+  .hstats{display:flex;gap:18px;align-items:center;font-size:11px;color:var(--dim)}
+  .hstats span b{color:var(--text);font-weight:600}
+  .hstats .conn{display:inline-flex;align-items:center;gap:4px}
+  .hstats .conn::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--muted)}
+  .hstats .conn.ok::before{background:var(--green);box-shadow:0 0 6px var(--green)}
+  .hstats .conn.fail::before{background:var(--red)}
+  .hstats .conn.idle::before{background:var(--muted)}
+  .hbtn{background:var(--panel2);border:1px solid var(--border);color:var(--text);font-family:inherit;font-size:11px;padding:6px 12px;border-radius:4px;cursor:pointer;transition:.15s}
+  .hbtn:hover{background:#1a1e24;border-color:#2a2f36}
+  .hbtn.active{background:var(--amber-soft);border-color:var(--amber);color:var(--amber)}
+
+  /* ============ SETTINGS ============ */
+  .settings{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:0;overflow:hidden;display:none}
+  .settings.open{display:block}
+  .settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;padding:14px}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;display:flex;justify-content:space-between}
+  .field label b{color:var(--amber);font-weight:700}
+  .field input[type="range"]{width:100%;-webkit-appearance:none;background:var(--panel2);height:4px;border-radius:2px;outline:none}
+  .field input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--amber);border-radius:50%;cursor:pointer;border:2px solid var(--panel2)}
+  .field input[type="text"],.field input[type="number"]{background:var(--panel2);border:1px solid var(--border);color:var(--text);font-family:inherit;font-size:12px;padding:7px 10px;border-radius:4px;outline:none}
+  .field input[type="text"]:focus,.field input[type="number"]:focus{border-color:var(--amber)}
+  .field-inline{display:flex;gap:8px;align-items:center}
+  .field-inline input{flex:1}
+  .toggle-row{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim)}
+  .toggle-row input{accent-color:var(--amber)}
+
+  /* ============ STATUS BAR ============ */
+  .statusbar{display:flex;gap:14px;padding:8px 14px;background:var(--panel);border:1px solid var(--border);border-radius:6px;font-size:11px;color:var(--dim);flex-wrap:wrap}
+  .statusbar .pill{padding:3px 8px;background:var(--panel2);border-radius:3px;border:1px solid var(--border)}
+  .statusbar .pill b{color:var(--text)}
+  .statusbar .pill.warn{border-color:var(--amber);color:var(--amber)}
+
+  /* ============ CARDS ============ */
+  #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:12px;position:relative;transition:.18s;display:flex;flex-direction:column;gap:8px}
+  .card.alert{border-color:var(--alert);box-shadow:0 0 0 1px var(--alert),0 0 18px #ff3b3033}
+  .card.alert.pulse{animation:pulse 1.2s ease-in-out}
+  @keyframes pulse{0%{box-shadow:0 0 0 1px var(--alert),0 0 4px #ff3b3055}50%{box-shadow:0 0 0 2px var(--alert),0 0 28px #ff3b30aa}100%{box-shadow:0 0 0 1px var(--alert),0 0 18px #ff3b3033}}
+  .card.fresh{border-color:var(--amber)}
+  .card-h{display:flex;justify-content:space-between;align-items:flex-start}
+  .card-sym{font-size:16px;font-weight:800;letter-spacing:.5px}
+  .card-sym .ch{margin-left:8px;font-size:11px;font-weight:600;color:var(--green)}
+  .card-sym .ch.neg{color:var(--red)}
+  .card-vol{font-size:10px;color:var(--muted);text-align:right}
+  .gaps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+  .gap{background:var(--panel2);border:1px solid var(--border);border-radius:4px;padding:7px 8px;text-align:center}
+  .gap.hot{border-color:var(--alert);background:#3a1414}
+  .gap-l{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+  .gap-v{font-size:15px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
+  .gap-v.pos{color:var(--green)}
+  .gap-v.neg{color:var(--red)}
+  .gap-v.hot{color:var(--alert)}
+  .prices{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:10px;color:var(--dim)}
+  .prices .row{display:flex;justify-content:space-between;background:var(--panel2);padding:4px 7px;border-radius:3px;border:1px solid var(--border)}
+  .prices .row b{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+  .funding{display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--muted);padding-top:4px;border-top:1px dashed var(--border)}
+  .funding .countdown{color:var(--dim);font-variant-numeric:tabular-nums}
+  .funding .countdown.warn{color:var(--amber);font-weight:600}
+  .funding .countdown.danger{color:var(--alert);font-weight:700;animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:.4}}
+  .funding .fr{font-variant-numeric:tabular-nums}
+  .funding .fr.pos{color:var(--green)}
+  .funding .fr.neg{color:var(--red)}
+
+  /* empty state */
+  .empty{padding:60px 20px;text-align:center;color:var(--muted);background:var(--panel);border:1px dashed var(--border);border-radius:6px}
+  .empty h3{font-size:14px;color:var(--dim);margin-bottom:6px}
+  .empty p{font-size:11px}
+
+  /* ============ LOG ============ */
+  .log{background:var(--panel);border:1px solid var(--border);border-radius:6px;max-height:160px;overflow-y:auto;font-size:10px}
+  .log-h{padding:6px 12px;border-bottom:1px solid var(--border);font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);display:flex;justify-content:space-between}
+  .log-h button{background:none;border:none;color:var(--muted);cursor:pointer;font-family:inherit;font-size:10px}
+  .log-body{padding:4px 12px}
+  .log-line{padding:2px 0;color:var(--dim);font-variant-numeric:tabular-nums}
+  .log-line .ts{color:var(--muted);margin-right:8px}
+  .log-line.warn{color:var(--amber)}
+  .log-line.error{color:var(--red)}
+  .log-line.alert{color:var(--alert);font-weight:600}
+
+  /* scrollbar */
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:var(--panel)}
+  ::-webkit-scrollbar-thumb{background:#2a2f36;border-radius:3px}
+
+  /* anti-fomo banner */
+  .fomo-banner{background:#3a2a14;border:1px solid var(--amber);color:var(--amber);padding:8px 14px;border-radius:6px;font-size:11px;display:none}
+  .fomo-banner.on{display:block}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="dot"></span>
+    <h1>KIMP WAVE SNIPER<span class="ver">v1</span></h1>
+  </div>
+  <div class="hstats">
+    <span>FX <b id="fx">-</b></span>
+    <span>POOL <b id="poolCnt">0</b></span>
+    <span>ALERTS <b id="alertCnt">0</b></span>
+    <span class="conn idle" id="cBnSpot" title="Binance Spot">BN-S</span>
+    <span class="conn idle" id="cBnFut" title="Binance Futures">BN-F</span>
+    <span class="conn idle" id="cUpbit" title="Upbit">UPB</span>
+    <span class="conn idle" id="cBithumb" title="Bithumb">BIT</span>
+    <button class="hbtn" id="btnRescan">RESCAN</button>
+    <button class="hbtn" id="btnNotif">알림 ON</button>
+    <button class="hbtn" id="btnSettings">⚙ SETTINGS</button>
+  </div>
+</header>
+
+<section class="settings" id="settings">
+  <div class="settings-grid">
+    <div class="field">
+      <label>현선갭 임계치 (%) <b id="lblSpotFut">1.5</b></label>
+      <input type="range" id="rngSpotFut" min="0.3" max="5" step="0.1" value="1.5">
+    </div>
+    <div class="field">
+      <label>김프 임계치 (%) <b id="lblKimp">1.5</b></label>
+      <input type="range" id="rngKimp" min="0.3" max="5" step="0.1" value="1.5">
+    </div>
+    <div class="field">
+      <label>풀 24h 변동률 최소 (%) <b id="lblChg">20</b></label>
+      <input type="range" id="rngChg" min="5" max="100" step="1" value="20">
+    </div>
+    <div class="field">
+      <label>풀 24h 거래대금 최소 (M USD) <b id="lblVol">50</b></label>
+      <input type="range" id="rngVol" min="5" max="500" step="5" value="50">
+    </div>
+    <div class="field">
+      <label>알람 쿨다운 (초) <b id="lblCool">60</b></label>
+      <input type="range" id="rngCool" min="10" max="600" step="10" value="60">
+    </div>
+    <div class="field">
+      <label>FOMO 필터 (동시 알람 수)</label>
+      <div class="field-inline">
+        <input type="number" id="numFomoMax" value="3" min="1" max="20">
+        <span style="color:var(--muted);font-size:11px">개 이상시</span>
+        <input type="number" id="numFomoCool" value="5" min="1" max="60">
+        <span style="color:var(--muted);font-size:11px">분 정지</span>
+      </div>
+    </div>
+    <div class="field">
+      <label>텔레그램 봇 토큰</label>
+      <input type="text" id="tgToken" placeholder="123456:ABC-DEF..." autocomplete="off">
+    </div>
+    <div class="field">
+      <label>텔레그램 챗 ID</label>
+      <div class="field-inline">
+        <input type="text" id="tgChatId" placeholder="987654321" autocomplete="off">
+        <button class="hbtn" id="btnTgTest">TEST</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>옵션</label>
+      <div class="toggle-row">
+        <input type="checkbox" id="optHedge" checked>
+        <span>바낸 선물 가격/펀딩 표시 (헷지 참고)</span>
+      </div>
+      <div class="toggle-row">
+        <input type="checkbox" id="optBrowserNotif" checked>
+        <span>브라우저 알림 사용</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="fomo-banner" id="fomoBanner">⚠️ FOMO 필터 작동중 — 동시 알람 다수 감지, 신규 알람 일시 정지</div>
+
+<section class="statusbar">
+  <span class="pill">스캔 주기 <b>60s</b></span>
+  <span class="pill">바낸 갱신 <b>≈1s</b></span>
+  <span class="pill">업비트 갱신 <b>실시간 WS</b></span>
+  <span class="pill">빗썸 갱신 <b>2s 폴링</b></span>
+  <span class="pill" id="pillNextScan">다음 스캔 <b>--s</b></span>
+  <span class="pill warn" id="pillFomo" style="display:none">FOMO 정지중</span>
+</section>
+
+<section id="cards">
+  <div class="empty">
+    <h3>스캔 대기 중</h3>
+    <p>풀이 비어있습니다. 24h 변동률/거래대금 임계치를 만족하고 한국 거래소(업비트/빗썸)에 상장된 코인이 자동으로 추가됩니다.</p>
+  </div>
+</section>
+
+<section class="log">
+  <div class="log-h">
+    <span>LOG</span>
+    <button id="btnLogClear">CLEAR</button>
+  </div>
+  <div class="log-body" id="logBody"></div>
+</section>
+
+<script>
+/* =================================================================
+   KIMP WAVE SNIPER v1
+   - 단일 HTML, 무백엔드, 무료 API만 사용
+   - Binance spot/futures + Upbit + Bithumb 실시간 갭 스캔
+   ================================================================= */
+
+const CFG_KEY = 'kws_cfg_v1';
+const DEFAULTS = {
+  spotFutThreshold: 1.5,
+  kimpThreshold: 1.5,
+  poolChange24h: 20,
+  poolMinQuoteVolM: 50,
+  alertCooldownSec: 60,
+  fomoMax: 3,
+  fomoCoolMin: 5,
+  tgToken: '',
+  tgChatId: '',
+  hedge: true,
+  browserNotif: true,
+};
+
+function loadCfg(){
+  try{
+    const s = localStorage.getItem(CFG_KEY);
+    if(!s) return {...DEFAULTS};
+    return {...DEFAULTS, ...JSON.parse(s)};
+  }catch(e){return {...DEFAULTS}}
+}
+function saveCfg(){localStorage.setItem(CFG_KEY, JSON.stringify(cfg))}
+const cfg = loadCfg();
+
+const state = {
+  fxRate: 1380,
+  fxAt: 0,
+  bnSpot: new Map(),         // SYMBOL -> {price, ts}
+  bnFut:  new Map(),         // SYMBOL -> {price, ts}
+  bnFunding: new Map(),      // SYMBOL -> {fundingTime, fundingRate}
+  upbit:  new Map(),         // SYMBOL -> {price, ts}
+  bithumb:new Map(),         // SYMBOL -> {price, ts}
+  upbitMarkets: new Set(),
+  bithumbMarkets: new Set(),
+  pool: new Map(),           // SYMBOL -> {change24h, vol24h, addedAt, freshUntil}
+  alerts: new Map(),         // SYMBOL -> {lastSent, count, lastTriggers:Set}
+  recentAlerts: [],          // [{ts, sym}] for FOMO filter
+  notifGranted: false,
+  scanTimer: null,
+  nextScanAt: 0,
+  fomoActiveUntil: 0,
+};
+
+/* ============ LOG ============ */
+const logBody = document.getElementById('logBody');
+function log(msg, type='info'){
+  const t = new Date().toTimeString().slice(0,8);
+  const div = document.createElement('div');
+  div.className = 'log-line ' + type;
+  div.innerHTML = `<span class="ts">${t}</span>${msg}`;
+  logBody.insertBefore(div, logBody.firstChild);
+  while(logBody.children.length > 80) logBody.removeChild(logBody.lastChild);
+}
+document.getElementById('btnLogClear').onclick = () => logBody.innerHTML = '';
+
+/* ============ SETTINGS UI ============ */
+const els = {
+  rngSpotFut: document.getElementById('rngSpotFut'),
+  rngKimp: document.getElementById('rngKimp'),
+  rngChg: document.getElementById('rngChg'),
+  rngVol: document.getElementById('rngVol'),
+  rngCool: document.getElementById('rngCool'),
+  lblSpotFut: document.getElementById('lblSpotFut'),
+  lblKimp: document.getElementById('lblKimp'),
+  lblChg: document.getElementById('lblChg'),
+  lblVol: document.getElementById('lblVol'),
+  lblCool: document.getElementById('lblCool'),
+  numFomoMax: document.getElementById('numFomoMax'),
+  numFomoCool: document.getElementById('numFomoCool'),
+  tgToken: document.getElementById('tgToken'),
+  tgChatId: document.getElementById('tgChatId'),
+  optHedge: document.getElementById('optHedge'),
+  optBrowserNotif: document.getElementById('optBrowserNotif'),
+};
+function applyCfgToUI(){
+  els.rngSpotFut.value = cfg.spotFutThreshold;
+  els.rngKimp.value = cfg.kimpThreshold;
+  els.rngChg.value = cfg.poolChange24h;
+  els.rngVol.value = cfg.poolMinQuoteVolM;
+  els.rngCool.value = cfg.alertCooldownSec;
+  els.lblSpotFut.textContent = cfg.spotFutThreshold.toFixed(1);
+  els.lblKimp.textContent = cfg.kimpThreshold.toFixed(1);
+  els.lblChg.textContent = cfg.poolChange24h;
+  els.lblVol.textContent = cfg.poolMinQuoteVolM;
+  els.lblCool.textContent = cfg.alertCooldownSec;
+  els.numFomoMax.value = cfg.fomoMax;
+  els.numFomoCool.value = cfg.fomoCoolMin;
+  els.tgToken.value = cfg.tgToken;
+  els.tgChatId.value = cfg.tgChatId;
+  els.optHedge.checked = cfg.hedge;
+  els.optBrowserNotif.checked = cfg.browserNotif;
+}
+applyCfgToUI();
+
+els.rngSpotFut.oninput = e => {cfg.spotFutThreshold = parseFloat(e.target.value); els.lblSpotFut.textContent = cfg.spotFutThreshold.toFixed(1); saveCfg()};
+els.rngKimp.oninput = e => {cfg.kimpThreshold = parseFloat(e.target.value); els.lblKimp.textContent = cfg.kimpThreshold.toFixed(1); saveCfg()};
+els.rngChg.oninput = e => {cfg.poolChange24h = parseFloat(e.target.value); els.lblChg.textContent = cfg.poolChange24h; saveCfg()};
+els.rngVol.oninput = e => {cfg.poolMinQuoteVolM = parseFloat(e.target.value); els.lblVol.textContent = cfg.poolMinQuoteVolM; saveCfg()};
+els.rngCool.oninput = e => {cfg.alertCooldownSec = parseInt(e.target.value); els.lblCool.textContent = cfg.alertCooldownSec; saveCfg()};
+els.numFomoMax.onchange = e => {cfg.fomoMax = parseInt(e.target.value)||3; saveCfg()};
+els.numFomoCool.onchange = e => {cfg.fomoCoolMin = parseInt(e.target.value)||5; saveCfg()};
+els.tgToken.onchange = e => {cfg.tgToken = e.target.value.trim(); saveCfg()};
+els.tgChatId.onchange = e => {cfg.tgChatId = e.target.value.trim(); saveCfg()};
+els.optHedge.onchange = e => {cfg.hedge = e.target.checked; saveCfg(); render()};
+els.optBrowserNotif.onchange = e => {cfg.browserNotif = e.target.checked; saveCfg()};
+
+document.getElementById('btnSettings').onclick = () => {
+  document.getElementById('settings').classList.toggle('open');
+};
+document.getElementById('btnRescan').onclick = () => {
+  log('수동 재스캔 트리거', 'warn');
+  refreshPool();
+};
+document.getElementById('btnTgTest').onclick = async () => {
+  if(!cfg.tgToken || !cfg.tgChatId){log('텔레그램 토큰/챗ID 먼저 입력','error');return}
+  const ok = await sendTelegram('🟢 KWS 테스트 메시지\n시간: ' + new Date().toLocaleString('ko-KR'));
+  log(ok ? '텔레그램 테스트 성공' : '텔레그램 테스트 실패', ok ? 'info' : 'error');
+};
+
+/* ============ NOTIFICATIONS ============ */
+const btnNotif = document.getElementById('btnNotif');
+async function setupNotif(){
+  if(!('Notification' in window)){btnNotif.textContent='알림 미지원';return}
+  if(Notification.permission === 'granted'){state.notifGranted=true;btnNotif.textContent='알림 ON';btnNotif.classList.add('active')}
+  else if(Notification.permission === 'denied'){btnNotif.textContent='알림 차단됨'}
+  else{btnNotif.textContent='알림 허용 필요'}
+}
+btnNotif.onclick = async () => {
+  if(Notification.permission === 'default'){
+    const r = await Notification.requestPermission();
+    state.notifGranted = (r==='granted');
+    setupNotif();
+    if(state.notifGranted) new Notification('KWS', {body:'알림이 활성화되었습니다'});
+  }
+};
+setupNotif();
+
+function browserNotify(title, body){
+  if(!cfg.browserNotif || !state.notifGranted) return;
+  try{ new Notification(title, {body, tag:title, silent:true, requireInteraction:false}); }catch(e){}
+}
+
+/* ============ TELEGRAM ============ */
+async function sendTelegram(text){
+  if(!cfg.tgToken || !cfg.tgChatId) return false;
+  try{
+    const r = await fetchT(`https://api.telegram.org/bot${cfg.tgToken}/sendMessage`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({chat_id:cfg.tgChatId, text, parse_mode:'HTML', disable_web_page_preview:true})
+    }, 8000);
+    const j = await r.json();
+    return j.ok === true;
+  }catch(e){return false}
+}
+
+function fetchT(url, opts={}, ms=10000){
+  const ctl = new AbortController();
+  const t = setTimeout(()=>ctl.abort(), ms);
+  return fetch(url, {...opts, signal: ctl.signal}).finally(()=>clearTimeout(t));
+}
+
+/* ============ FX ============ */
+async function refreshFx(){
+  const tryFx = async (url, parse) => {
+    try{const r=await fetchT(url);const j=await r.json();return parse(j)}catch(e){return null}
+  };
+  let rate = await tryFx('https://api.frankfurter.app/latest?from=USD&to=KRW', j=>j.rates?.KRW);
+  if(!rate) rate = await tryFx('https://open.er-api.com/v6/latest/USD', j=>j.rates?.KRW);
+  if(rate){state.fxRate=rate;state.fxAt=Date.now();document.getElementById('fx').textContent=rate.toFixed(2);log('FX 갱신 USDKRW='+rate.toFixed(2))}
+  else log('FX 갱신 실패, 이전값 사용','error');
+}
+
+/* ============ MARKETS DISCOVERY ============ */
+async function fetchUpbitMarkets(){
+  try{
+    const r = await fetchT('https://api.upbit.com/v1/market/all?isDetails=false');
+    const j = await r.json();
+    state.upbitMarkets = new Set(j.filter(m=>m.market.startsWith('KRW-')).map(m=>m.market.split('-')[1]));
+    log('업비트 마켓 ' + state.upbitMarkets.size + '개 로드');
+    setStatus('cUpbit','idle');
+    return true;
+  }catch(e){log('업비트 마켓 로드 실패: '+e.message,'error');return false}
+}
+
+/* ============ POOL SCAN ============ */
+async function refreshPool(){
+  try{
+    const r = await fetchT('https://api.binance.com/api/v3/ticker/24hr', {}, 15000);
+    const tickers = await r.json();
+    const minVol = cfg.poolMinQuoteVolM * 1_000_000;
+    const newPool = new Map();
+    let candidates = 0;
+    for(const t of tickers){
+      if(!t.symbol.endsWith('USDT')) continue;
+      if(t.symbol.includes('UPUSDT')||t.symbol.includes('DOWNUSDT')||t.symbol.includes('BULL')||t.symbol.includes('BEAR')) continue;
+      const chg = parseFloat(t.priceChangePercent);
+      const vol = parseFloat(t.quoteVolume);
+      if(chg < cfg.poolChange24h) continue;
+      if(vol < minVol) continue;
+      candidates++;
+      const base = t.symbol.replace(/USDT$/,'');
+      const onUpbit = state.upbitMarkets.has(base);
+      const onBithumb = state.bithumbMarkets.has(base);
+      if(!onUpbit && !onBithumb) continue;
+      const prev = state.pool.get(base);
+      newPool.set(base, {
+        change24h: chg,
+        vol24h: vol,
+        binSymbol: t.symbol,
+        onUpbit, onBithumb,
+        addedAt: prev?.addedAt || Date.now(),
+        freshUntil: prev ? prev.freshUntil : (Date.now() + 5*60*1000),
+      });
+    }
+    const added = [...newPool.keys()].filter(s=>!state.pool.has(s));
+    const removed = [...state.pool.keys()].filter(s=>!newPool.has(s));
+    state.pool = newPool;
+    // memory hygiene: cleanup state for removed symbols
+    for(const s of removed){
+      state.alerts.delete(s);
+      // keep bnFunding/prices since they may rejoin pool soon; refreshFunding overwrites anyway
+    }
+    document.getElementById('poolCnt').textContent = newPool.size;
+    if(added.length) log(`풀 추가: ${added.join(', ')}`,'warn');
+    if(removed.length) log(`풀 제외: ${removed.join(', ')}`);
+    log(`스캔 완료: 후보 ${candidates}개, 한국상장 ${newPool.size}개`);
+    state.nextScanAt = Date.now() + 60_000;
+    render();
+  }catch(e){log('풀 스캔 실패: '+e.message,'error')}
+}
+
+/* ============ BINANCE SPOT WS ============ */
+let bnSpotWs = null;
+function connectBnSpot(){
+  setStatus('cBnSpot','idle');
+  try{ if(bnSpotWs) bnSpotWs.close(); }catch(e){}
+  bnSpotWs = new WebSocket('wss://stream.binance.com:9443/stream?streams=!miniTicker@arr');
+  bnSpotWs.onopen = () => {setStatus('cBnSpot','ok'); log('Binance Spot WS 연결')};
+  bnSpotWs.onmessage = ev => {
+    try{
+      const d = JSON.parse(ev.data);
+      const arr = d.data || [];
+      const now = Date.now();
+      for(const t of arr){
+        const sym = t.s;
+        if(!sym.endsWith('USDT')) continue;
+        const base = sym.replace(/USDT$/,'');
+        state.bnSpot.set(base, {price: parseFloat(t.c), ts: now});
+      }
+    }catch(e){}
+  };
+  bnSpotWs.onerror = () => setStatus('cBnSpot','fail');
+  bnSpotWs.onclose = () => {
+    setStatus('cBnSpot','fail');
+    log('Binance Spot WS 끊김, 5초 후 재연결','warn');
+    setTimeout(connectBnSpot, 5000);
+  };
+}
+
+/* ============ BINANCE FUTURES WS ============ */
+let bnFutWs = null;
+function connectBnFut(){
+  setStatus('cBnFut','idle');
+  try{ if(bnFutWs) bnFutWs.close(); }catch(e){}
+  bnFutWs = new WebSocket('wss://fstream.binance.com/stream?streams=!miniTicker@arr');
+  bnFutWs.onopen = () => {setStatus('cBnFut','ok'); log('Binance Futures WS 연결')};
+  bnFutWs.onmessage = ev => {
+    try{
+      const d = JSON.parse(ev.data);
+      const arr = d.data || [];
+      const now = Date.now();
+      for(const t of arr){
+        const sym = t.s;
+        if(!sym.endsWith('USDT')) continue;
+        const base = sym.replace(/USDT$/,'');
+        state.bnFut.set(base, {price: parseFloat(t.c), ts: now});
+      }
+    }catch(e){}
+  };
+  bnFutWs.onerror = () => setStatus('cBnFut','fail');
+  bnFutWs.onclose = () => {
+    setStatus('cBnFut','fail');
+    log('Binance Futures WS 끊김, 5초 후 재연결','warn');
+    setTimeout(connectBnFut, 5000);
+  };
+}
+
+/* ============ BINANCE FUNDING (REST poll) ============ */
+async function refreshFunding(){
+  try{
+    const r = await fetchT('https://fapi.binance.com/fapi/v1/premiumIndex');
+    const arr = await r.json();
+    for(const x of arr){
+      if(!x.symbol.endsWith('USDT')) continue;
+      const base = x.symbol.replace(/USDT$/,'');
+      state.bnFunding.set(base, {
+        fundingTime: parseInt(x.nextFundingTime),
+        fundingRate: parseFloat(x.lastFundingRate),
+      });
+    }
+  }catch(e){log('펀딩 갱신 실패: '+e.message,'error')}
+}
+
+/* ============ UPBIT WS ============ */
+let upWs = null;
+function connectUpbit(){
+  setStatus('cUpbit','idle');
+  try{ if(upWs) upWs.close(); }catch(e){}
+  if(state.upbitMarkets.size === 0){log('업비트 마켓 미로드, 재시도','warn');setTimeout(connectUpbit,3000);return}
+  upWs = new WebSocket('wss://api.upbit.com/websocket/v1');
+  upWs.binaryType = 'arraybuffer';
+  upWs.onopen = () => {
+    const codes = [...state.upbitMarkets].map(s=>'KRW-'+s);
+    const msg = [
+      {ticket: 'kws-' + Date.now()},
+      {type: 'ticker', codes},
+      {format: 'SIMPLE'}
+    ];
+    upWs.send(JSON.stringify(msg));
+    setStatus('cUpbit','ok');
+    log('Upbit WS 연결, 구독 ' + codes.length + '개');
+  };
+  upWs.onmessage = async ev => {
+    try{
+      let txt;
+      if(ev.data instanceof ArrayBuffer) txt = new TextDecoder().decode(ev.data);
+      else if(ev.data instanceof Blob) txt = await ev.data.text();
+      else txt = ev.data;
+      const d = JSON.parse(txt);
+      if(d.ty !== 'ticker' && d.type !== 'ticker') return;
+      const code = d.cd || d.code;
+      const price = d.tp || d.trade_price;
+      if(!code || !price) return;
+      const base = code.split('-')[1];
+      state.upbit.set(base, {price, ts: Date.now()});
+    }catch(e){}
+  };
+  upWs.onerror = () => setStatus('cUpbit','fail');
+  upWs.onclose = () => {
+    setStatus('cUpbit','fail');
+    log('Upbit WS 끊김, 5초 후 재연결','warn');
+    setTimeout(connectUpbit, 5000);
+  };
+}
+
+/* ============ BITHUMB REST POLL ============ */
+let bithumbCorsWarned = false;
+async function pollBithumb(){
+  try{
+    const r = await fetchT('https://api.bithumb.com/public/ticker/ALL_KRW', {}, 5000);
+    const j = await r.json();
+    if(j.status !== '0000'){throw new Error('bithumb status '+j.status)}
+    const data = j.data;
+    const now = Date.now();
+    const newSet = new Set();
+    for(const k in data){
+      if(k === 'date') continue;
+      const v = data[k];
+      const price = parseFloat(v.closing_price);
+      if(!isNaN(price)){
+        state.bithumb.set(k, {price, ts: now});
+        newSet.add(k);
+      }
+    }
+    if(newSet.size > 0){
+      state.bithumbMarkets = newSet;
+    }
+    setStatus('cBithumb','ok');
+  }catch(e){
+    setStatus('cBithumb','fail');
+    if(!bithumbCorsWarned){
+      bithumbCorsWarned = true;
+      log('빗썸 연결 실패 — CORS 차단일 가능성 높음. 빗썸 김프 비활성, 바낸+업비트만 작동','error');
+    }
+  }
+}
+
+/* ============ STATUS DOTS ============ */
+function setStatus(id, s){
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.classList.remove('ok','fail','idle');
+  el.classList.add(s);
+}
+
+/* ============ GAP CALC ============ */
+function calcGaps(sym){
+  const sp = state.bnSpot.get(sym);
+  const fu = state.bnFut.get(sym);
+  const up = state.upbit.get(sym);
+  const bi = state.bithumb.get(sym);
+  if(!sp) return null;
+
+  const out = {
+    spot: sp.price,
+    fut: fu?.price ?? null,
+    upbit: up?.price ?? null,
+    bithumb: bi?.price ?? null,
+    spotFutGap: null,    // (fut - spot)/spot * 100
+    upbitKimp: null,     // (upbitKRW/fxRate - spot) / spot * 100
+    bithumbKimp: null,
+  };
+  if(fu) out.spotFutGap = (fu.price - sp.price) / sp.price * 100;
+  if(up && state.fxRate) out.upbitKimp = (up.price/state.fxRate - sp.price) / sp.price * 100;
+  if(bi && state.fxRate) out.bithumbKimp = (bi.price/state.fxRate - sp.price) / sp.price * 100;
+
+  // max abs for sorting
+  const vals = [out.spotFutGap, out.upbitKimp, out.bithumbKimp].filter(v=>v!==null);
+  out.maxAbsGap = vals.length ? Math.max(...vals.map(v=>Math.abs(v))) : 0;
+  out.maxSignedGap = vals.length ? Math.max(...vals) : 0;
+  return out;
+}
+
+function checkAlertTriggers(sym, g){
+  const triggers = [];
+  if(g.spotFutGap !== null && g.spotFutGap >= cfg.spotFutThreshold) triggers.push({k:'spotfut', v:g.spotFutGap, label:'현선갭'});
+  if(g.upbitKimp !== null && g.upbitKimp >= cfg.kimpThreshold) triggers.push({k:'upbit', v:g.upbitKimp, label:'업비트김프'});
+  if(g.bithumbKimp !== null && g.bithumbKimp >= cfg.kimpThreshold) triggers.push({k:'bithumb', v:g.bithumbKimp, label:'빗썸김프'});
+  return triggers;
+}
+
+/* ============ ALERT LOGIC ============ */
+function processAlerts(rows){
+  const now = Date.now();
+
+  // FOMO 윈도우 정리
+  state.recentAlerts = state.recentAlerts.filter(a => now - a.ts < cfg.fomoCoolMin*60*1000);
+
+  // 현재 active 알람 수
+  const activeNow = rows.filter(r => r.triggers.length > 0);
+  document.getElementById('alertCnt').textContent = activeNow.length;
+
+  // FOMO 활성화 체크
+  if(activeNow.length >= cfg.fomoMax && now > state.fomoActiveUntil){
+    state.fomoActiveUntil = now + cfg.fomoCoolMin*60*1000;
+    log(`FOMO 필터 작동: ${activeNow.length}개 동시 알람 → ${cfg.fomoCoolMin}분 정지`,'warn');
+  }
+  const fomoActive = now < state.fomoActiveUntil;
+  document.getElementById('fomoBanner').classList.toggle('on', fomoActive);
+  document.getElementById('pillFomo').style.display = fomoActive ? 'inline-block' : 'none';
+
+  for(const r of rows){
+    if(r.triggers.length === 0) continue;
+    const a = state.alerts.get(r.sym) || {lastSent:0, count:0, lastTriggers:new Set()};
+    const sinceLast = now - a.lastSent;
+    const triggerKeys = new Set(r.triggers.map(t=>t.k));
+    const newKeys = [...triggerKeys].filter(k=>!a.lastTriggers.has(k));
+    const cooldownExpired = sinceLast >= cfg.alertCooldownSec*1000;
+    const shouldFire = (cooldownExpired || newKeys.length > 0) && !fomoActive;
+
+    if(shouldFire){
+      r.fresh = true;
+      const lines = [
+        `🚨 <b>${r.sym}</b>`,
+        ...r.triggers.map(t=>`  ${t.label}: <b>${t.v.toFixed(2)}%</b>`),
+      ];
+      if(r.gaps.spot) lines.push(`바낸현물: $${fmt(r.gaps.spot)}`);
+      if(r.gaps.fut) lines.push(`바낸선물: $${fmt(r.gaps.fut)}`);
+      if(r.gaps.upbit) lines.push(`업비트: ₩${fmt(r.gaps.upbit)}`);
+      if(r.gaps.bithumb) lines.push(`빗썸: ₩${fmt(r.gaps.bithumb)}`);
+      const fund = state.bnFunding.get(r.sym);
+      if(fund){
+        const mins = Math.round((fund.fundingTime - now)/60000);
+        lines.push(`다음 펀탐: ${mins}분`);
+      }
+      const msg = lines.join('\n');
+      const title = `${r.sym} ${r.triggers.map(t=>t.label+' '+t.v.toFixed(1)+'%').join(', ')}`;
+      log(`ALERT ${title}`,'alert');
+      browserNotify('KWS - '+r.sym, r.triggers.map(t=>t.label+' '+t.v.toFixed(2)+'%').join(' | '));
+      if(cfg.tgToken && cfg.tgChatId){
+        sendTelegram(msg).then(ok => { if(!ok) log(`텔레그램 전송 실패 (${r.sym})`,'error'); });
+      }
+      a.lastSent = now;
+      a.count++;
+      a.lastTriggers = triggerKeys;
+      state.alerts.set(r.sym, a);
+      state.recentAlerts.push({ts: now, sym: r.sym});
+    }else{
+      a.lastTriggers = triggerKeys;
+      state.alerts.set(r.sym, a);
+    }
+  }
+}
+
+/* ============ RENDER ============ */
+const cardsEl = document.getElementById('cards');
+function fmt(n){
+  if(n === null || n === undefined || isNaN(n)) return '-';
+  if(n >= 1000) return n.toLocaleString('en-US',{maximumFractionDigits:2});
+  if(n >= 1) return n.toFixed(3);
+  if(n >= 0.01) return n.toFixed(4);
+  return n.toFixed(6);
+}
+function fmtKR(n){
+  if(n === null || n === undefined || isNaN(n)) return '-';
+  if(n >= 1000) return n.toLocaleString('ko-KR',{maximumFractionDigits:0});
+  if(n >= 1) return n.toFixed(2);
+  if(n >= 0.01) return n.toFixed(3);
+  return n.toFixed(5);
+}
+function fmtVol(v){
+  if(v >= 1e9) return (v/1e9).toFixed(1)+'B';
+  if(v >= 1e6) return (v/1e6).toFixed(0)+'M';
+  if(v >= 1e3) return (v/1e3).toFixed(0)+'K';
+  return v.toFixed(0);
+}
+function fmtCountdown(ms){
+  if(ms <= 0) return '0:00';
+  const m = Math.floor(ms/60000);
+  const s = Math.floor((ms%60000)/1000);
+  if(m >= 60){
+    const h = Math.floor(m/60);
+    return `${h}h ${m%60}m`;
+  }
+  return `${m}:${String(s).padStart(2,'0')}`;
+}
+
+// Map of sym -> card DOM element (preserved across renders so CSS animations don't restart)
+const cardEls = new Map();
+
+function render(){
+  const rows = [];
+  const now = Date.now();
+  for(const [sym, p] of state.pool){
+    const g = calcGaps(sym);
+    if(!g) continue;
+    const triggers = checkAlertTriggers(sym, g);
+    rows.push({sym, pool: p, gaps: g, triggers, fresh: now < p.freshUntil});
+  }
+  rows.sort((a,b) => b.gaps.maxSignedGap - a.gaps.maxSignedGap);
+
+  // alert processing
+  processAlerts(rows);
+
+  // empty state
+  if(rows.length === 0){
+    if(!cardsEl.querySelector('.empty')){
+      cardsEl.innerHTML = `<div class="empty"><h3>스캔 대기 중</h3><p>풀이 비어있습니다. 24h 변동률/거래대금 임계치를 만족하고 한국 거래소(업비트/빗썸)에 상장된 코인이 자동으로 추가됩니다.</p></div>`;
+    }
+    for(const [sym, el] of cardEls){ el.remove(); cardEls.delete(sym); }
+    return;
+  }
+  const emptyEl = cardsEl.querySelector('.empty');
+  if(emptyEl) emptyEl.remove();
+
+  // DOM diff: preserve outer .card elements (their CSS animations persist), only update inner content + classes
+  const seen = new Set();
+  for(const r of rows){
+    seen.add(r.sym);
+    let el = cardEls.get(r.sym);
+    if(!el){
+      el = document.createElement('div');
+      el.dataset.sym = r.sym;
+      cardsEl.appendChild(el);
+      cardEls.set(r.sym, el);
+    } else {
+      cardsEl.appendChild(el); // reorder by sort
+    }
+    updateCardEl(el, r);
+  }
+  for(const [sym, el] of cardEls){
+    if(!seen.has(sym)){ el.remove(); cardEls.delete(sym); }
+  }
+}
+
+function updateCardEl(el, r){
+  const isAlert = r.triggers.length > 0;
+  const lastSent = state.alerts.get(r.sym)?.lastSent || 0;
+  const recentlyFired = (Date.now() - lastSent) < 1500;
+  // pulse only when freshly fired (within 1.5s of last alert send)
+  const newCls = `card${isAlert?' alert':''}${r.fresh && !isAlert?' fresh':''}${recentlyFired?' pulse':''}`;
+  if(el.className !== newCls) el.className = newCls;
+  el.innerHTML = cardInnerHtml(r);
+}
+
+function gapClass(v, threshold){
+  if(v === null) return '';
+  if(v >= threshold) return 'hot';
+  if(v >= 0) return 'pos';
+  return 'neg';
+}
+function gapValClass(v, threshold){
+  if(v === null) return '';
+  if(v >= threshold) return 'hot';
+  if(v >= 0) return 'pos';
+  return 'neg';
+}
+
+function cardInnerHtml(r){
+  const g = r.gaps;
+  const fund = state.bnFunding.get(r.sym);
+  let cdHtml = '';
+  if(fund && cfg.hedge){
+    const ms = fund.fundingTime - Date.now();
+    let cdClass = '';
+    if(ms < 60*60*1000) cdClass = 'warn';      // < 1h
+    if(ms < 5*60*1000) cdClass = 'danger';     // < 5min
+    cdHtml = `<span class="countdown ${cdClass}">⏱ ${fmtCountdown(ms)}</span>`;
+  }
+  let frHtml = '';
+  if(fund && cfg.hedge){
+    const fr = fund.fundingRate * 100;
+    const cls = fr >= 0 ? 'pos' : 'neg';
+    frHtml = `<span class="fr ${cls}">FR ${fr>=0?'+':''}${fr.toFixed(4)}%</span>`;
+  }
+  const chgCls = r.pool.change24h >= 0 ? '' : 'neg';
+
+  const pricesHtml = `
+    <div class="row"><span>BN-S</span><b>$${fmt(g.spot)}</b></div>
+    ${cfg.hedge ? `<div class="row"><span>BN-F</span><b>${g.fut?'$'+fmt(g.fut):'-'}</b></div>` : ''}
+    <div class="row"><span>UPB</span><b>${g.upbit?'₩'+fmtKR(g.upbit):'-'}</b></div>
+    <div class="row"><span>BIT</span><b>${g.bithumb?'₩'+fmtKR(g.bithumb):'-'}</b></div>
+  `;
+
+  return `
+    <div class="card-h">
+      <div class="card-sym">${r.sym}<span class="ch ${chgCls}">${r.pool.change24h>=0?'+':''}${r.pool.change24h.toFixed(1)}%</span></div>
+      <div class="card-vol">VOL ${fmtVol(r.pool.vol24h)}<br>${r.pool.onUpbit?'UPB ':''}${r.pool.onBithumb?'BIT':''}</div>
+    </div>
+    <div class="gaps">
+      ${cfg.hedge ? `
+      <div class="gap ${g.spotFutGap!==null && g.spotFutGap>=cfg.spotFutThreshold?'hot':''}">
+        <div class="gap-l">현선갭</div>
+        <div class="gap-v ${gapValClass(g.spotFutGap, cfg.spotFutThreshold)}">${g.spotFutGap===null?'-':(g.spotFutGap>=0?'+':'')+g.spotFutGap.toFixed(2)+'%'}</div>
+      </div>` : `<div class="gap" style="opacity:.3"><div class="gap-l">현선갭</div><div class="gap-v">OFF</div></div>`}
+      <div class="gap ${g.upbitKimp!==null && g.upbitKimp>=cfg.kimpThreshold?'hot':''}">
+        <div class="gap-l">업비트</div>
+        <div class="gap-v ${gapValClass(g.upbitKimp, cfg.kimpThreshold)}">${g.upbitKimp===null?'-':(g.upbitKimp>=0?'+':'')+g.upbitKimp.toFixed(2)+'%'}</div>
+      </div>
+      <div class="gap ${g.bithumbKimp!==null && g.bithumbKimp>=cfg.kimpThreshold?'hot':''}">
+        <div class="gap-l">빗썸</div>
+        <div class="gap-v ${gapValClass(g.bithumbKimp, cfg.kimpThreshold)}">${g.bithumbKimp===null?'-':(g.bithumbKimp>=0?'+':'')+g.bithumbKimp.toFixed(2)+'%'}</div>
+      </div>
+    </div>
+    <div class="prices">${pricesHtml}</div>
+    <div class="funding">
+      <span>${cfg.hedge ? '바낸 펀딩' : ''}</span>
+      <span style="display:flex;gap:10px">${frHtml}${cdHtml}</span>
+    </div>
+  `;
+}
+
+/* ============ MAIN LOOP ============ */
+async function init(){
+  log('KWS v1 시작');
+  await refreshFx();
+  await fetchUpbitMarkets();
+  await pollBithumb();   // 초기 마켓 셋 채우기
+  await refreshPool();
+  await refreshFunding();
+
+  connectBnSpot();
+  connectBnFut();
+  connectUpbit();
+
+  // 주기 작업
+  setInterval(refreshFx, 5*60*1000);          // FX 5분
+  setInterval(fetchUpbitMarkets, 30*60*1000); // 업비트 마켓 30분
+  setInterval(pollBithumb, 2*1000);           // 빗썸 가격 2초
+  setInterval(refreshPool, 60*1000);          // 풀 60초
+  setInterval(refreshFunding, 30*1000);       // 펀딩 30초
+  setInterval(render, 1000);                  // 렌더 1초
+  setInterval(updateScanCountdown, 1000);
+}
+
+function updateScanCountdown(){
+  const ms = state.nextScanAt - Date.now();
+  document.getElementById('pillNextScan').innerHTML = '다음 스캔 <b>' + (ms>0?Math.ceil(ms/1000):'0') + 's</b>';
+}
+
+// 시작
+init().catch(e => log('init 실패: '+e.message,'error'));
+</script>
+</body>
+</html>
